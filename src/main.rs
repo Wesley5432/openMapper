@@ -71,6 +71,7 @@ mod osm_map;
 mod osm_buildings;
 mod osm_green;
 mod osm_lines;
+mod mapillary;
 mod osm_water;
 mod cjunction;
 mod parallel;

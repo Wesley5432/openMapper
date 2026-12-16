@@ -18,6 +18,12 @@ version from this file.
   `gtfs_import` imports an agency's GTFS feed as the Import GTFS window does: stops at the
   kerb, lines, trips with the feed's running times and tours with its departures. Its
   `preview` (also on a read-only server) lists the routes near the map so an agent can pick.
+- **The street as it really looks, from Mapillary, through the MCP server**: `street_photo`
+  gives the agent the open street-level photo nearest a point so it can compare it with `shot`
+  and build the street to match. `street_features` lists the traffic signs, traffic lights,
+  street lights, crosswalks, benches and more found in the photos, and
+  `place_street_features` places them with an object chosen for each kind. Needs a free
+  Mapillary client token in the `MAPILLARY_TOKEN` environment variable.
 
 ## 0.3.14 - 2026-12-13
 
