@@ -13,6 +13,11 @@ version from this file.
   buildings, water, woods, trees, stops with names and bus lines. `osm_import` places the map
   on the Earth with `lat` / `lon` if needed, downloads and builds it with the map generator
   in one call, as one undo step. Boxes over 50 km² need `big: true`.
+- **Bus lines from OpenStreetMap and GTFS through the MCP server**: `osm_lines` makes OSM's
+  bus routes through the map's stops into lines, trips found along the roads and tours.
+  `gtfs_import` imports an agency's GTFS feed as the Import GTFS window does: stops at the
+  kerb, lines, trips with the feed's running times and tours with its departures. Its
+  `preview` (also on a read-only server) lists the routes near the map so an agent can pick.
 
 ## 0.3.14 - 2026-12-13
 
