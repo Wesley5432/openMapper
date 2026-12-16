@@ -6,7 +6,7 @@ use super::Server;
 
 /// The tools that change the map or write files (refused when the server is read-only).
 pub const EDITS: &[&str] = &["road_type", "plate", "lay_spline", "complex_junction", 
-    "new_map", "set_editor", "click", "stroke", "command", "undo", "redo", "draw_road", "roundabout", "bus_pocket", "place_objects", "bus_stop", "start_point", "ai_path", "terrain_brush", "ramp", "water", "paint", "paint_area", "track_beds", "ground_under", "form_ground", "plant", "edit_object", "edit_spline", "build_streets", "generate", "osm_import", "auto_junctions", "delete", "tiles", "ground_textures", "make_line", "fix", "sample", "save", "export",
+    "new_map", "set_editor", "click", "stroke", "command", "undo", "redo", "draw_road", "roundabout", "bus_pocket", "place_objects", "bus_stop", "start_point", "ai_path", "terrain_brush", "ramp", "water", "paint", "paint_area", "track_beds", "ground_under", "form_ground", "plant", "edit_object", "edit_spline", "build_streets", "generate", "osm_import", "osm_lines", "auto_junctions", "delete", "tiles", "ground_textures", "make_line", "fix", "sample", "save", "export",
 ];
 
 fn point() -> Value {
@@ -119,6 +119,19 @@ impl Server {
                 "center": p, "radius": { "type": "number", "description": "Metres from `center` to the box's edge (500 by default)." },
                 "big": { "type": "boolean", "description": "Ask for a box over 50 km² anyway." }
             }), &[], true),
+            tool("gtfs_import", "A transit agency's GTFS timetable (`file`: a .zip or its folder) on the map placed on the Earth, as Map > Import GTFS does it: each stop put at the kerb of the nearest road on the side its buses go (a stop the map has there used; none with no road within 25 m or nearer the map's edge than `margin`), a line for each route by its number, a trip for each way through the map's stops with the feed's running times, tours with the day's departures (GTFS blocks kept together). One undo step. `preview: true` (also read-only) only tells the feed's agencies, dates, the routes near the map and what would be made: use it first to pick `routes`.", json!({
+                "file": { "type": "string" },
+                "preview": { "type": "boolean" },
+                "routes": { "type": "array", "items": { "type": "string" }, "description": "Route numbers (or long names) to take; none: every route through the map of the `kinds`." },
+                "kinds": { "type": "array", "items": { "type": "string", "enum": ["bus", "trolleybus", "tram", "other"] }, "description": "bus and trolleybus by default." },
+                "days": { "type": "string", "description": "busiest (the busiest weekday, its tours every day; default), week (weekday, Saturday, Sunday, each its own tours) or a date YYYY-MM-DD." },
+                "exact": { "type": "boolean", "description": "Each departure as the feed has it (default); false: as many, spread evenly from the first to the last." },
+                "at_road": { "type": "boolean", "description": "Stops at the kerb of the nearest road (default); false: where the feed has them." },
+                "lines": { "type": "boolean", "description": "Lines, trips and tours too (default); false: only the stops." },
+                "margin": { "type": "number", "description": "Stops nearer the map's edge than this are left out (m, 20)." },
+                "turn": { "type": "number", "description": "Least minutes a bus waits at a terminus (2)." },
+                "stop": { "type": "string", "description": "The stop object (catalogue path); the generic bus stop by default." }
+            }), &["file"], true),
             tool("reload", "Read the map from disk again (after another program changed it). Unsaved edits are dropped.", json!({}), &[], false),
             tool("open_map", "Open a map by its global.cfg (see list_maps). The open one is dropped (save it first).", json!({ "path": { "type": "string" } }), &["path"], false),
         ];
@@ -240,6 +253,9 @@ impl Server {
                 "main_roads": { "type": "boolean" }, "minor_roads": { "type": "boolean" }, "residential": { "type": "boolean" }, "service_roads": { "type": "boolean" }, "bus_routes": { "type": "boolean" }, "bus_lines": { "type": "array", "items": { "type": "string" } }, "tracks": { "type": "boolean" }, "junction_templates": { "type": "boolean" },
                 "roads": { "type": "boolean" }, "paths": { "type": "boolean" }, "buildings": { "type": "boolean" }, "vegetation": { "type": "boolean" }, "water": { "type": "boolean" }, "stops": { "type": "boolean" }, "terrain": { "type": "boolean" }, "make_buildings": { "type": "boolean" },
                 "crossings": { "type": "boolean" }, "lamps": { "type": "boolean" }, "street_trees": { "type": "boolean" }, "furniture": { "type": "boolean" }, "barriers": { "type": "boolean" }, "ground": { "type": "boolean" }
+            }), &[], false),
+            tool("osm_lines", "OpenStreetMap's bus routes through the map made its lines, as the From OpenStreetMap window does: each route with two or more stops on the map a trip of its line (each OSM stop at the map's stop within 30 m, the way found along the roads), a tour from 06:00 to 22:00 for each new line, the depot files told. The map's stops must be there first (`osm_import` with stops, `gtfs_import`, `bus_stop`). `lines`: only these numbers. One undo step.", json!({
+                "lines": { "type": "array", "items": { "type": "string" } }
             }), &[], false),
             tool("build_streets", "Build streets from OpenStreetMap the right way (docs/street-model.md): the ways read as evidence into a street model (streets chained through their nodes, divided streets from pairs of one-way ways, sidewalk lines absorbed into their street, footways cut at the street's edge, crossings found), each axis fitted as tangent-continuous straights and arcs, junction plates at the model's nodes with their arms named, paths laid. `file`: an Overpass JSON answer (`out geom`) with highway ways; `types`: {main: [two-way, one-way], street: [...], service: [...], path} spline files. Gives back counts and the crossings (point, street heading) for zebras. `model_only`: nothing built, the street model given back instead (nodes with degree, streets, merges).", json!({
                 "file": { "type": "string" }, "types": { "type": "object" }, "model_only": { "type": "boolean" },

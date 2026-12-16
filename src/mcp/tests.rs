@@ -215,3 +215,31 @@ fn osm_box_area_and_summary() {
     assert_eq!(v["trees"], 1);
     assert_eq!(v["bus_lines"], json!(["875A"]));
 }
+
+#[test]
+fn transit_tools_are_offered_and_need_a_placed_map() {
+    let mut s = server(false);
+    let names: Vec<String> = s.tools().iter().filter_map(|t| t["name"].as_str().map(str::to_string)).collect();
+    assert!(names.iter().any(|n| n == "gtfs_import"), "gtfs_import (its preview) is read-only too");
+    assert!(!names.iter().any(|n| n == "osm_lines"));
+    assert!(call(&mut s, "osm_lines", json!({})).unwrap_err().contains("read-only"));
+    assert!(call(&mut s, "gtfs_import", json!({})).unwrap_err().contains("file"));
+    // (the test map is not placed on the Earth)
+    assert!(call(&mut s, "gtfs_import", json!({ "file": "nowhere.zip", "preview": true })).unwrap_err().contains("Earth"));
+    let mut s = server(true);
+    assert!(s.tools().iter().any(|t| t["name"] == "osm_lines"));
+    assert!(call(&mut s, "osm_lines", json!({})).unwrap_err().contains("Earth"));
+}
+
+#[test]
+fn transit_names_match() {
+    use super::transit::{kind_of, wanted};
+    assert_eq!(kind_of("Bus"), Some(crate::gtfs::Kind::Bus));
+    assert_eq!(kind_of("trolleybus"), Some(crate::gtfs::Kind::Trolleybus));
+    assert_eq!(kind_of("vlt"), Some(crate::gtfs::Kind::Tram));
+    assert_eq!(kind_of("ferry"), None);
+    assert!(wanted(&[], "116-A", ""));
+    assert!(wanted(&["116-a ".to_string()], "116-A", ""));
+    assert!(!wanted(&["116".to_string()], "116-A", "Boa Viagem"));
+    assert!(wanted(&["boa viagem".to_string()], "116-A", "Boa Viagem"));
+}
