@@ -6,7 +6,7 @@ use super::Server;
 
 /// The tools that change the map or write files (refused when the server is read-only).
 pub const EDITS: &[&str] = &["road_type", "plate", "lay_spline", "complex_junction", 
-    "new_map", "set_editor", "click", "stroke", "command", "undo", "redo", "draw_road", "roundabout", "bus_pocket", "place_objects", "bus_stop", "start_point", "ai_path", "terrain_brush", "ramp", "water", "paint", "paint_area", "track_beds", "ground_under", "form_ground", "plant", "edit_object", "edit_spline", "build_streets", "generate", "osm_import", "osm_lines", "auto_junctions", "delete", "tiles", "ground_textures", "make_line", "fix", "sample", "save", "export",
+    "new_map", "set_editor", "click", "stroke", "command", "undo", "redo", "draw_road", "roundabout", "bus_pocket", "place_objects", "bus_stop", "start_point", "ai_path", "terrain_brush", "ramp", "water", "paint", "paint_area", "track_beds", "ground_under", "form_ground", "plant", "edit_object", "edit_spline", "build_streets", "generate", "osm_import", "osm_lines", "place_street_features", "auto_junctions", "delete", "tiles", "ground_textures", "make_line", "fix", "sample", "save", "export",
 ];
 
 fn point() -> Value {
@@ -118,6 +118,15 @@ impl Server {
                 "bbox": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "[south, west, north, east] in degrees (no map needed). Without it: `center` + `radius`, or the map's tiles." },
                 "center": p, "radius": { "type": "number", "description": "Metres from `center` to the box's edge (500 by default)." },
                 "big": { "type": "boolean", "description": "Ask for a box over 50 km² anyway." }
+            }), &[], true),
+            tool("street_photo", "The street as it really looks: the Mapillary street-level photo (open, CC-BY-SA) taken nearest `at`, looking the way of `heading` (deg clockwise from north) if given, as a picture, with where it was taken from, the way it looks and its date. Compare it with `shot` from the same spot and build the street to match: lanes, widths, kerbs and sidewalks, median, trees, the kind of buildings. Needs the MAPILLARY_TOKEN environment variable (a free client token).", json!({
+                "at": p, "heading": { "type": "number" }, "radius": { "type": "number", "description": "Metres a photo may be from `at` (30; at most 50)." }
+            }), &["at"], true),
+            tool("street_features", "What Mapillary's detectors found in the street-level photos of the place, on the map: traffic signs (stop, give way, no entry, speed limits, no parking, others), traffic lights, street lights, crosswalks, benches, hydrants, bins, poles, bus stops; each with its Mapillary value, world point and the way it faces. Counted by category. Needs MAPILLARY_TOKEN.", json!({
+                "bbox": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "[south, west, north, east] in degrees. Without it: `center` + `radius`, or the map's tiles." },
+                "center": p, "radius": { "type": "number", "description": "Metres from `center` to the box's edge (500 by default)." },
+                "categories": { "type": "array", "items": { "type": "string", "enum": ["traffic_light", "street_light", "stop_sign", "give_way_sign", "no_entry_sign", "speed_limit_sign", "no_parking_sign", "other_sign", "crosswalk", "bench", "hydrant", "bin", "pole", "bus_stop", "other"] } },
+                "limit": { "type": "integer", "description": "Features listed (300; the counts are of all)." }
             }), &[], true),
             tool("gtfs_import", "A transit agency's GTFS timetable (`file`: a .zip or its folder) on the map placed on the Earth, as Map > Import GTFS does it: each stop put at the kerb of the nearest road on the side its buses go (a stop the map has there used; none with no road within 25 m or nearer the map's edge than `margin`), a line for each route by its number, a trip for each way through the map's stops with the feed's running times, tours with the day's departures (GTFS blocks kept together). One undo step. `preview: true` (also read-only) only tells the feed's agencies, dates, the routes near the map and what would be made: use it first to pick `routes`.", json!({
                 "file": { "type": "string" },
@@ -254,6 +263,13 @@ impl Server {
                 "roads": { "type": "boolean" }, "paths": { "type": "boolean" }, "buildings": { "type": "boolean" }, "vegetation": { "type": "boolean" }, "water": { "type": "boolean" }, "stops": { "type": "boolean" }, "terrain": { "type": "boolean" }, "make_buildings": { "type": "boolean" },
                 "crossings": { "type": "boolean" }, "lamps": { "type": "boolean" }, "street_trees": { "type": "boolean" }, "furniture": { "type": "boolean" }, "barriers": { "type": "boolean" }, "ground": { "type": "boolean" }
             }), &[], false),
+            tool("place_street_features", "Mapillary's detections put on the map: `objects` gives the object file for each category to place ({\"stop_sign\": \"Sceneryobjects\\\\...\\\\stop.sco\", \"street_light\": ...}; find them with `catalogue`); each detection of those categories on the map placed (at the kerb of the nearest road, turned to it, unless `align_to_road` is false; one of a kind within `min_gap` m of another left out). The traffic lights placed are the objects only: a junction's signal program is set as for any junction. One undo step. Needs MAPILLARY_TOKEN.", json!({
+                "objects": { "type": "object", "additionalProperties": { "type": "string" } },
+                "bbox": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "[south, west, north, east] in degrees. Without it: `center` + `radius`, or the map's tiles." },
+                "center": p, "radius": { "type": "number", "description": "Metres from `center` to the box's edge (500 by default)." },
+                "categories": { "type": "array", "items": { "type": "string" } },
+                "align_to_road": { "type": "boolean" }, "min_gap": { "type": "number" }
+            }), &["objects"], false),
             tool("osm_lines", "OpenStreetMap's bus routes through the map made its lines, as the From OpenStreetMap window does: each route with two or more stops on the map a trip of its line (each OSM stop at the map's stop within 30 m, the way found along the roads), a tour from 06:00 to 22:00 for each new line, the depot files told. The map's stops must be there first (`osm_import` with stops, `gtfs_import`, `bus_stop`). `lines`: only these numbers. One undo step.", json!({
                 "lines": { "type": "array", "items": { "type": "string" } }
             }), &[], false),

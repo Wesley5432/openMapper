@@ -243,3 +243,16 @@ fn transit_names_match() {
     assert!(!wanted(&["116".to_string()], "116-A", "Boa Viagem"));
     assert!(wanted(&["boa viagem".to_string()], "116-A", "Boa Viagem"));
 }
+
+#[test]
+fn street_tools_are_offered_and_need_a_placed_map() {
+    let mut s = server(false);
+    let names: Vec<String> = s.tools().iter().filter_map(|t| t["name"].as_str().map(str::to_string)).collect();
+    assert!(names.iter().any(|n| n == "street_photo") && names.iter().any(|n| n == "street_features"));
+    assert!(!names.iter().any(|n| n == "place_street_features"));
+    assert!(call(&mut s, "place_street_features", json!({})).unwrap_err().contains("read-only"));
+    assert!(call(&mut s, "street_photo", json!({ "at": [0, 0] })).unwrap_err().contains("Earth"));
+    assert!(call(&mut s, "street_features", json!({})).unwrap_err().contains("Earth"));
+    let mut s = server(true);
+    assert!(call(&mut s, "place_street_features", json!({ "objects": { "nothing": "x.sco" } })).unwrap_err().contains("stop_sign"));
+}

@@ -73,7 +73,7 @@ pub(crate) fn summary(o: &crate::mapgen::osm::OsmData) -> Value {
 
 impl Server {
     /// The box asked for: `bbox`, or `center` + `radius` (metres), or the map's tiles.
-    fn osm_box(&self, a: Args) -> Result<[f64; 4], String> {
+    pub(crate) fn osm_box(&self, a: Args) -> Result<[f64; 4], String> {
         if let Some(b) = a.get("bbox") {
             return bbox_of(b);
         }
